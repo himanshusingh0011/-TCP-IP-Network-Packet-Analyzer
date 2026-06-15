@@ -1,0 +1,109 @@
+#ifndef MINGW_SHARED_MUTEX_WRAPPER
+#define MINGW_SHARED_MUTEX_WRAPPER
+
+#if defined(__MINGW32__) && !defined(_GLIBCXX_HAS_GTHREADS)
+
+#include "mingw-std-threads/mingw.shared_mutex.h"
+#include "mutex" // for adopt_lock_t, etc.
+
+namespace std {
+
+    template <class _Mutex>
+    class shared_lock {
+    public:
+        typedef _Mutex mutex_type;
+
+        shared_lock() noexcept : _M_device(nullptr), _M_owns(false) {}
+
+        explicit shared_lock(mutex_type& __m) : _M_device(&__m), _M_owns(true) {
+            _M_device->lock_shared();
+        }
+
+        shared_lock(mutex_type& __m, defer_lock_t) noexcept : _M_device(&__m), _M_owns(false) {}
+
+        shared_lock(mutex_type& __m, try_to_lock_t) : _M_device(&__m), _M_owns(_M_device->try_lock_shared()) {}
+
+        shared_lock(mutex_type& __m, adopt_lock_t) : _M_device(&__m), _M_owns(true) {}
+
+        ~shared_lock() {
+            if (_M_owns) {
+                _M_device->unlock_shared();
+            }
+        }
+
+        shared_lock(const shared_lock&) = delete;
+        shared_lock& operator=(const shared_lock&) = delete;
+
+        shared_lock(shared_lock&& __u) noexcept : _M_device(__u._M_device), _M_owns(__u._M_owns) {
+            __u._M_device = nullptr;
+            __u._M_owns = false;
+        }
+
+        shared_lock& operator=(shared_lock&& __u) noexcept {
+            if (_M_owns) {
+                _M_device->unlock_shared();
+            }
+            _M_device = __u._M_device;
+            _M_owns = __u._M_owns;
+            __u._M_device = nullptr;
+            __u._M_owns = false;
+            return *this;
+        }
+
+        void lock() {
+            if (!_M_device) {
+                throw std::system_error(std::make_error_code(std::errc::operation_not_permitted));
+            }
+            if (_M_owns) {
+                throw std::system_error(std::make_error_code(std::errc::resource_deadlock_would_occur));
+            }
+            _M_device->lock_shared();
+            _M_owns = true;
+        }
+
+        bool try_lock() {
+            if (!_M_device) {
+                throw std::system_error(std::make_error_code(std::errc::operation_not_permitted));
+            }
+            if (_M_owns) {
+                throw std::system_error(std::make_error_code(std::errc::resource_deadlock_would_occur));
+            }
+            _M_owns = _M_device->try_lock_shared();
+            return _M_owns;
+        }
+
+        void unlock() {
+            if (!_M_owns) {
+                throw std::system_error(std::make_error_code(std::errc::operation_not_permitted));
+            }
+            _M_device->unlock_shared();
+            _M_owns = false;
+        }
+
+        void swap(shared_lock& __u) noexcept {
+            std::swap(_M_device, __u._M_device);
+            std::swap(_M_owns, __u._M_owns);
+        }
+
+        mutex_type* release() noexcept {
+            mutex_type* __ret = _M_device;
+            _M_device = nullptr;
+            _M_owns = false;
+            return __ret;
+        }
+
+        bool owns_lock() const noexcept { return _M_owns; }
+        explicit operator bool() const noexcept { return _M_owns; }
+        mutex_type* mutex() const noexcept { return _M_device; }
+
+    private:
+        mutex_type* _M_device;
+        bool _M_owns;
+    };
+}
+
+#else
+#include_next <shared_mutex>
+#endif
+
+#endif

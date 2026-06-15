@@ -1,0 +1,3 @@
+D:/tcp_udp/-TCP-IP-Network-Packet-Analyzer/build/CMakeFiles/analyzer.dir
+D:/tcp_udp/-TCP-IP-Network-Packet-Analyzer/build/CMakeFiles/edit_cache.dir
+D:/tcp_udp/-TCP-IP-Network-Packet-Analyzer/build/CMakeFiles/rebuild_cache.dir
